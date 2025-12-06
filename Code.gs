@@ -35,10 +35,20 @@ function onScanFromHtml(imei) {
 const CONFIG = {
   SCAN_SHEET: '扫描表',
   ORDER_SHEET: '入单表格',
-  SPLIT_SHEET: '拆分表格',
-  EMAIL_SHEET: '邮箱对应',
+  SPLIT_SHEET: '配置表',       // 原拆分表格，现改用配置表ABC列
+  EMAIL_SHEET: '配置表',       // 原邮箱对应，现改用配置表EF列
   CONFIG_SHEET: '配置表',
   REPAIR_TOTAL_SHEET: '维修总表',
+  
+  // 配置表列索引 (0-based) - 整合了拆分表格和邮箱对应的数据
+  CFG: {
+    SPLIT_NAME: 0,    // A列: 中文名称（原拆分表格A列）
+    SPLIT_CODE: 1,    // B列: 英文代码（原拆分表格B列）
+    SPLIT_OPTION: 2,  // C列: 选项（原拆分表格C列）
+    EMAIL: 4,         // E列: 邮箱（原邮箱对应A列）
+    NAME: 5,          // F列: 名字（原邮箱对应B列）
+    LAST_REPAIR: 10   // K列: 最后维修选项（原配置表A列）
+  },
   
   // 扫描表单元格位置
   SCAN: {
@@ -351,13 +361,14 @@ function submitData() {
     return { success: false, message: '无法获取用户邮箱' };
   }
   
-  // 在邮箱对应表查找用户
+  // 在配置表EF列查找用户
   const emailData = emailSheet.getDataRange().getValues();
   let userName = null;
   
   for (let i = 1; i < emailData.length; i++) {
-    if (emailData[i][0].toString().trim().toLowerCase() === userEmail.toLowerCase()) {
-      userName = emailData[i][1].toString().trim();
+    const sheetEmail = emailData[i][CONFIG.CFG.EMAIL] ? emailData[i][CONFIG.CFG.EMAIL].toString().trim().toLowerCase() : '';
+    if (sheetEmail === userEmail.toLowerCase()) {
+      userName = emailData[i][CONFIG.CFG.NAME] ? emailData[i][CONFIG.CFG.NAME].toString().trim() : null;
       break;
     }
   }
@@ -507,8 +518,8 @@ function getRepairHistory(imei) {
 }
 
 /**
- * 获取拆分表格的维修选项
- * 新格式（纵向三列）：A列=中文名称，B列=英文代码，C列=选项
+ * 获取配置表的维修选项
+ * 配置表ABC列：A列=中文名称，B列=英文代码，C列=选项
  */
 function getRepairOptions(itemName) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -518,8 +529,8 @@ function getRepairOptions(itemName) {
   const options = [];
   // 从第2行开始遍历（跳过表头）
   for (let r = 1; r < splitData.length; r++) {
-    const chineseName = splitData[r][0]; // A列：中文名称
-    const optionValue = splitData[r][2]; // C列：选项
+    const chineseName = splitData[r][CONFIG.CFG.SPLIT_NAME]; // A列：中文名称
+    const optionValue = splitData[r][CONFIG.CFG.SPLIT_OPTION]; // C列：选项
     
     // 如果中文名称匹配，添加选项
     if (chineseName && chineseName.toString().trim() === itemName) {
@@ -573,13 +584,14 @@ function submitDataFromHtml(data) {
     return { success: false, message: '无法获取用户邮箱' };
   }
   
-  // 在邮箱对应表查找用户姓名（维修人员）
+  // 在配置表EF列查找用户姓名（维修人员）
   const emailData = emailSheet.getDataRange().getValues();
   let userName = null;
   
   for (let i = 1; i < emailData.length; i++) {
-    if (emailData[i][0].toString().trim().toLowerCase() === userEmail.toLowerCase()) {
-      userName = emailData[i][1].toString().trim();
+    const sheetEmail = emailData[i][CONFIG.CFG.EMAIL] ? emailData[i][CONFIG.CFG.EMAIL].toString().trim().toLowerCase() : '';
+    if (sheetEmail === userEmail.toLowerCase()) {
+      userName = emailData[i][CONFIG.CFG.NAME] ? emailData[i][CONFIG.CFG.NAME].toString().trim() : null;
       break;
     }
   }
@@ -594,6 +606,54 @@ function submitDataFromHtml(data) {
   
   // 获取类型（维修/返工/损耗）
   const recordType = data.type || '维修';
+  
+  // ========== 重复录入检查 ==========
+  // 1. 获取配置表K列的"最后维修"选项（需要检查重复的选项）
+  const configSheet = ss.getSheetByName(CONFIG.CONFIG_SHEET);
+  const configData = configSheet.getDataRange().getValues();
+  const lastRepairOptions = [];
+  for (let i = 1; i < configData.length; i++) {
+    const option = configData[i][CONFIG.CFG.LAST_REPAIR];
+    if (option && option.toString().trim()) {
+      lastRepairOptions.push(option.toString().trim());
+    }
+  }
+  
+  // 2. 获取维修总表中该IMEI和该类型已录入的"最后维修"选项
+  const repairData = repairTotalSheet.getDataRange().getValues();
+  const existingLastRepairs = [];
+  for (let i = 1; i < repairData.length; i++) {
+    const rowType = repairData[i][0] ? repairData[i][0].toString().trim() : '';
+    const rowImei = repairData[i][6] ? repairData[i][6].toString().trim() : '';
+    const rowLastRepair = repairData[i][9] ? repairData[i][9].toString().trim() : '';
+    
+    // 同一IMEI + 同一类型
+    if (rowImei === data.imei && rowType === recordType) {
+      existingLastRepairs.push(rowLastRepair);
+    }
+  }
+  
+  // 3. 检查当前要提交的选项是否重复
+  const duplicateItems = [];
+  data.repairItems.forEach(item => {
+    const selections = data.selections[item] || [];
+    selections.forEach(option => {
+      // 如果选项在配置表K列中，并且已存在于该IMEI+类型的记录中
+      if (lastRepairOptions.includes(option) && existingLastRepairs.includes(option)) {
+        duplicateItems.push(option);
+      }
+    });
+  });
+  
+  // 如果有重复项，返回错误
+  if (duplicateItems.length > 0) {
+    const uniqueDuplicates = [...new Set(duplicateItems)];
+    return { 
+      success: false, 
+      message: `不可重复录入！该IMEI在"${recordType}"类型下已存在以下操作：${uniqueDuplicates.join('、')}`
+    };
+  }
+  // ========== 重复检查结束 ==========
   
   // 原始维修项目字符串
   const originalRepairItems = data.repairItems.join('-');

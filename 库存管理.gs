@@ -55,8 +55,10 @@ const INVENTORY_CONFIG = {
   }
 };
 
-// 操作人员表配置
-const OPERATOR_SHEET = '邮箱对应';
+// 操作人员表配置（现改用配置表EF列）
+const OPERATOR_SHEET = '配置表';
+const OPERATOR_EMAIL_COL = 4;  // E列: 邮箱
+const OPERATOR_NAME_COL = 5;   // F列: 名字
 
 // ==================== 界面显示 ====================
 
@@ -356,18 +358,18 @@ function getCurrentOperator() {
     const sheet = ss.getSheetByName(OPERATOR_SHEET);
     
     if (!sheet || sheet.getLastRow() < 2) {
-      return { success: false, name: '', email: email, message: '邮箱对应表不存在' };
+      return { success: false, name: '', email: email, message: '配置表不存在' };
     }
     
     const data = sheet.getDataRange().getValues();
     
-    // A列: 邮箱, B列: 名字
+    // E列: 邮箱, F列: 名字（配置表）
     for (let i = 1; i < data.length; i++) {
-      const sheetEmail = data[i][0] ? data[i][0].toString().trim().toLowerCase() : '';
+      const sheetEmail = data[i][OPERATOR_EMAIL_COL] ? data[i][OPERATOR_EMAIL_COL].toString().trim().toLowerCase() : '';
       if (sheetEmail === email.toLowerCase()) {
         return {
           success: true,
-          name: data[i][1] ? data[i][1].toString().trim() : '',
+          name: data[i][OPERATOR_NAME_COL] ? data[i][OPERATOR_NAME_COL].toString().trim() : '',
           email: email
         };
       }
@@ -381,7 +383,7 @@ function getCurrentOperator() {
 }
 
 /**
- * 获取操作人员列表（从邮箱对应表读取）
+ * 获取操作人员列表（从配置表F列读取）
  * @returns {Array} 操作人员列表
  */
 function getOperators() {
@@ -396,15 +398,16 @@ function getOperators() {
     const data = sheet.getDataRange().getValues();
     const operators = [];
     
-    // 操作人员名称在B列（索引1），从第2行开始
+    // 操作人员名称在F列（索引5），从第2行开始
     for (let i = 1; i < data.length; i++) {
-      const name = data[i][1];  // B列: 名字
+      const name = data[i][OPERATOR_NAME_COL];  // F列: 名字
       if (name && name.toString().trim()) {
         operators.push(name.toString().trim());
       }
     }
     
-    return operators;
+    // 去重
+    return [...new Set(operators)];
   } catch (error) {
     Logger.log('getOperators错误: ' + error.message);
     return [];

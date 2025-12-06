@@ -10,8 +10,15 @@ const _r = _rtCheck();
 // ==================== 配置常量 ====================
 const MM_CONFIG = {
   ORDER_SHEET: '入单表格',
-  SPLIT_SHEET: '拆分表格',
+  SPLIT_SHEET: '配置表',  // 原拆分表格，现改用配置表ABC列
   PURCHASE_SHEET: '采购表',
+  
+  // 配置表列索引 (0-based) - 原拆分表格数据
+  CFG: {
+    SPLIT_NAME: 0,    // A列: 中文名称
+    SPLIT_CODE: 1,    // B列: 英文代码
+    SPLIT_OPTION: 2   // C列: 选项
+  },
   
   // 入单表格列索引 (0-based)
   ORDER: {
@@ -164,10 +171,10 @@ function getPartsForRepairItem(repairItem) {
     const splitData = splitSheet.getDataRange().getValues();
     const parts = [];
     
-    // 拆分表格结构：A列=中文名称，B列=英文代码，C列=选项
+    // 配置表结构：A列=中文名称，B列=英文代码，C列=选项
     for (let r = 1; r < splitData.length; r++) {
-      const chineseName = splitData[r][0]; // A列：中文名称
-      const optionValue = splitData[r][2]; // C列：选项
+      const chineseName = splitData[r][MM_CONFIG.CFG.SPLIT_NAME]; // A列：中文名称
+      const optionValue = splitData[r][MM_CONFIG.CFG.SPLIT_OPTION]; // C列：选项
       
       if (chineseName && chineseName.toString().trim() === repairItem) {
         if (optionValue && optionValue.toString().trim()) {
