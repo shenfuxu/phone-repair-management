@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: 'Google Sans', Arial, sans-serif;
+      padding: 16px;
+      background: #f5f5f5;
+      color: #202124;
+      height: 100vh;
+      overflow: hidden;
+    }
+    
+    .container {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    /* 顶部栏 */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 16px;
+      background: #1a73e8;
+      border-radius: 8px;
+      color: #fff;
+    }
+    
+    .top-bar h1 {
+      font-size: 18px;
+      white-space: nowrap;
+    }
+    
+    .top-bar .today-date {
+      font-size: 13px;
+      background: rgba(255,255,255,0.2);
+      padding: 4px 10px;
+      border-radius: 4px;
+    }
+    
+    .scan-box {
+      flex: 1;
+      display: flex;
+      gap: 8px;
+    }
+    
+    .scan-input {
+      flex: 1;
+      padding: 8px 14px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      outline: none;
+    }
+    
+    .btn-scan {
+      padding: 8px 20px;
+      background: #fff;
+      color: #1a73e8;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    
+    .btn-scan:hover { background: #e8f0fe; }
+    
+    /* 状态消息 */
+    .status-message {
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: none;
+    }
+    .status-message.success { background: #e6f4ea; color: #137333; display: block; }
+    .status-message.error { background: #fce8e6; color: #c5221f; display: block; }
+    .status-message.info { background: #e8f0fe; color: #1967d2; display: block; }
+    
+    /* 主内容区 */
+    .main-content {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 12px;
+      min-height: 0;
+    }
+    
+    /* 左侧信息面板 */
+    .info-panel {
+      background: #fff;
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      overflow-y: auto;
+    }
+    
+    .info-section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1a73e8;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #e8f0fe;
+    }
+    
+    .info-grid {
+      display: grid;
+      grid-template-columns: 80px 1fr;
+      gap: 8px;
+      font-size: 13px;
+    }
+    
+    .info-label { color: #5f6368; }
+    .info-value { color: #202124; font-weight: 500; word-break: break-all; }
+    .info-value.highlight { color: #1a73e8; font-size: 16px; }
+    .info-value.stock-positive { color: #34a853; font-weight: 700; font-size: 18px; }
+    .info-value.stock-negative { color: #ea4335; font-weight: 700; font-size: 18px; }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    
+    .stat-card {
+      background: #f8f9fa;
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+    }
+    
+    .stat-card.in { border-left: 3px solid #1a73e8; }
+    .stat-card.out { border-left: 3px solid #34a853; }
+    .stat-card.return { border-left: 3px solid #fbbc04; }
+    .stat-card.stock { border-left: 3px solid #ea4335; background: #fce8e6; }
+    
+    .stat-label { font-size: 11px; color: #5f6368; }
+    .stat-value { font-size: 16px; font-weight: 600; color: #202124; margin-top: 2px; }
+    .stat-amount { font-size: 11px; color: #5f6368; }
+    
+    /* 右侧操作区 */
+    .action-panel {
+      background: #fff;
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .action-panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1a73e8;
+    }
+    
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+    
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    
+    .form-group label {
+      font-size: 13px;
+      color: #5f6368;
+      font-weight: 500;
+    }
+    
+    .form-group input,
+    .form-group select {
+      padding: 10px 12px;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+    }
+    
+    .form-group input:focus,
+    .form-group select:focus {
+      border-color: #1a73e8;
+    }
+    
+    .form-group input[type="number"] {
+      text-align: center;
+    }
+    
+    /* 操作按钮 */
+    .action-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    
+    .btn {
+      flex: 1;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    
+    .btn-in {
+      background: #1a73e8;
+      color: #fff;
+    }
+    .btn-in:hover:not(:disabled) { background: #1557b0; }
+    
+    .btn-return {
+      background: #fbbc04;
+      color: #202124;
+    }
+    .btn-return:hover:not(:disabled) { background: #f9a825; }
+    
+    .btn-out {
+      background: #34a853;
+      color: #fff;
+    }
+    .btn-out:hover:not(:disabled) { background: #2d8e47; }
+    
+    /* 历史记录 */
+    .history-section {
+      flex: 1;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .history-header {
+      padding: 10px 12px;
+      background: #f5f5f5;
+      font-size: 13px;
+      font-weight: 600;
+      color: #5f6368;
+      border-bottom: 1px solid #dadce0;
+    }
+    
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      max-height: 300px;
+    }
+    
+    .history-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 13px;
+    }
+    
+    .history-item:last-child { border-bottom: none; }
+    
+    .history-type {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-right: 10px;
+    }
+    
+    .history-type.in { background: #e8f0fe; color: #1a73e8; }
+    .history-type.out { background: #e6f4ea; color: #34a853; }
+    .history-type.return { background: #fef7e0; color: #f9a825; }
+    
+    .history-info { flex: 1; }
+    .history-qty { font-weight: 600; color: #202124; }
+    .history-time { font-size: 11px; color: #9aa0a6; }
+    
+    .empty-state {
+      text-align: center;
+      padding: 30px;
+      color: #9aa0a6;
+    }
+    
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 20px;
+    }
+    .loading.show { display: block; }
+    
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid #dadce0;
+      border-top-color: #1a73e8;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 8px;
+    }
+    
+    @keyframes spin { to { transform: rotate(360deg); } }
+    
+    /* 商品名称下拉菜单 */
+    .name-search-wrapper {
+      position: relative;
+    }
+    
+    .product-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      max-height: 250px;
+      overflow-y: auto;
+      z-index: 1000;
+      display: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    
+    .product-dropdown.show {
+      display: block;
+    }
+    
+    .product-dropdown-item {
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      color: #202124;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .product-dropdown-item:hover {
+      background: #e8f0fe;
+    }
+    
+    .product-dropdown-item:last-child {
+      border-bottom: none;
+    }
+    
+    .product-dropdown-item .product-id {
+      color: #5f6368;
+      font-size: 11px;
+    }
+    
+    .product-dropdown-item .product-name {
+      flex: 1;
+    }
+    
+    .product-dropdown-empty {
+      padding: 12px;
+      text-align: center;
+      color: #9aa0a6;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 顶部栏 -->
+    <div class="top-bar">
+      <h1>📦 库存管理</h1>
+      <span class="today-date" id="todayDate"></span>
+      <div class="scan-box">
+        <input type="text" id="productIdInput" class="scan-input" style="flex:0.8" placeholder="商品ID..." onkeypress="handleEnter(event)">
+        <div class="name-search-wrapper" style="flex:1.2; position:relative;">
+          <input type="text" id="productNameInput" class="scan-input" placeholder="商品名称(模糊搜索)..." oninput="onNameInput(event)" onfocus="showProductDropdown()" onkeypress="handleNameEnter(event)">
+          <div id="productDropdown" class="product-dropdown"></div>
+        </div>
+        <button class="btn-scan" onclick="doSearch()">🔍 查询</button>
+      </div>
+    </div>
+    
+    <div id="statusMessage" class="status-message"></div>
+    
+    <div id="loading" class="loading">
+      <div class="spinner"></div>
+      <p>处理中...</p>
+    </div>
+    
+    <!-- 主内容区 -->
+    <div class="main-content">
+      <!-- 左侧：商品信息 -->
+      <div class="info-panel">
+        <div class="info-section-title">📋 商品信息</div>
+        <div class="info-grid">
+          <span class="info-label">商品ID:</span>
+          <span class="info-value highlight" id="infoProductId">-</span>
+          
+          <span class="info-label">商品名称:</span>
+          <span class="info-value" id="infoProductName">-</span>
+          
+          <span class="info-label">种类:</span>
+          <span class="info-value" id="infoCategory">-</span>
+        </div>
+        
+        <div class="info-section-title">📊 库存统计</div>
+        <div class="stats-grid">
+          <div class="stat-card in">
+            <div class="stat-label">入库总数</div>
+            <div class="stat-value" id="statInTotal">0</div>
+            <div class="stat-amount" id="statInAmount">¥0</div>
+          </div>
+          <div class="stat-card out">
+            <div class="stat-label">出库总数</div>
+            <div class="stat-value" id="statOutTotal">0</div>
+            <div class="stat-amount" id="statOutAmount">¥0</div>
+          </div>
+          <div class="stat-card return">
+            <div class="stat-label">退库总数</div>
+            <div class="stat-value" id="statReturnTotal">0</div>
+            <div class="stat-amount" id="statReturnAmount">¥0</div>
+          </div>
+          <div class="stat-card stock">
+            <div class="stat-label">当前库存</div>
+            <div class="stat-value" id="statStockQty">0</div>
+            <div class="stat-amount">入-出+退</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 右侧：操作区 -->
+      <div class="action-panel">
+        <div class="action-panel-title">🔧 库存操作</div>
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label>数量</label>
+            <input type="number" id="inputQuantity" min="1" value="1" placeholder="输入数量">
+          </div>
+          
+          <div class="form-group">
+            <label>单价</label>
+            <input type="number" id="inputPrice" min="0" step="0.01" value="0" placeholder="输入单价">
+          </div>
+          
+          <div class="form-group">
+            <label>操作人员</label>
+            <select id="selectOperator">
+              <option value="">-- 请选择 --</option>
+            </select>
+          </div>
+        </div>
+        
+        <div class="action-buttons">
+          <button class="btn btn-in" onclick="doInStock()" id="btnIn" disabled>
+            📥 入库
+          </button>
+          <button class="btn btn-return" onclick="doReturn()" id="btnReturn" disabled>
+            ↩️ 退库
+          </button>
+          <button class="btn btn-out" onclick="doOutStock()" id="btnOut" disabled>
+            📤 出库
+          </button>
+        </div>
+        
+        <!-- 操作历史 -->
+        <div class="history-section">
+          <div class="history-header">📜 本次操作记录</div>
+          <div class="history-list" id="historyList">
+            <div class="empty-state">暂无操作记录</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 当前商品数据
+    let currentProduct = {
+      productId: '',
+      productName: '',
+      category: '',
+      latestPrice: 0
+    };
+    
+    // 操作历史
+    let operationHistory = [];
+    
+    // 商品列表（用于名称搜索）
+    let productList = [];
+    
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', function() {
+      // 显示今日日期
+      const today = new Date();
+      const dateStr = today.getFullYear() + '-' + 
+                      String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+                      String(today.getDate()).padStart(2, '0');
+      document.getElementById('todayDate').textContent = '📅 ' + dateStr;
+      
+      // 加载操作人员列表，并自动选中当前登录用户
+      google.script.run
+        .withSuccessHandler(function(operators) {
+          const select = document.getElementById('selectOperator');
+          select.innerHTML = '<option value="">-- 请选择 --</option>';
+          (operators || []).forEach(op => {
+            select.innerHTML += `<option value="${op}">${op}</option>`;
+          });
+          
+          // 获取当前登录用户并自动选中
+          google.script.run
+            .withSuccessHandler(function(result) {
+              if (result.success && result.name) {
+                select.value = result.name;
+              }
+            })
+            .getCurrentOperator();
+        })
+        .getOperators();
+      
+      // 加载商品列表（用于名称搜索）
+      google.script.run
+        .withSuccessHandler(function(list) {
+          productList = list || [];
+        })
+        .getProductList();
+      
+      document.getElementById('productIdInput').focus();
+      
+      // 点击其他地方关闭下拉菜单
+      document.addEventListener('click', function(e) {
+        if (!e.target.closest('.name-search-wrapper')) {
+          hideProductDropdown();
+        }
+      });
+    });
+    
+    // 商品名称输入时过滤
+    function onNameInput(event) {
+      const keyword = event.target.value.trim().toLowerCase();
+      filterProducts(keyword);
+    }
+    
+    // 过滤商品列表
+    function filterProducts(keyword) {
+      const dropdown = document.getElementById('productDropdown');
+      
+      if (!keyword) {
+        // 显示所有商品（最多50个）
+        renderProductDropdown(productList.slice(0, 50));
+      } else {
+        // 模糊搜索
+        const filtered = productList.filter(p => 
+          p.name.toLowerCase().includes(keyword) || 
+          p.id.toString().includes(keyword)
+        ).slice(0, 30);
+        renderProductDropdown(filtered);
+      }
+      
+      dropdown.classList.add('show');
+    }
+    
+    // 渲染下拉菜单
+    function renderProductDropdown(items) {
+      const dropdown = document.getElementById('productDropdown');
+      
+      if (items.length === 0) {
+        dropdown.innerHTML = '<div class="product-dropdown-empty">未找到匹配商品</div>';
+        return;
+      }
+      
+      dropdown.innerHTML = items.map(p => `
+        <div class="product-dropdown-item" onclick="selectProduct('${p.id}', '${p.name.replace(/'/g, "\\'")}')">
+          <span class="product-name">${p.name}</span>
+          <span class="product-id">${p.id}</span>
+        </div>
+      `).join('');
+    }
+    
+    // 选择商品
+    function selectProduct(id, name) {
+      document.getElementById('productIdInput').value = id;
+      document.getElementById('productNameInput').value = name;
+      hideProductDropdown();
+      doSearch();
+    }
+    
+    // 显示下拉菜单
+    function showProductDropdown() {
+      const keyword = document.getElementById('productNameInput').value.trim().toLowerCase();
+      filterProducts(keyword);
+    }
+    
+    // 隐藏下拉菜单
+    function hideProductDropdown() {
+      document.getElementById('productDropdown').classList.remove('show');
+    }
+    
+    // 商品名称回车键处理
+    function handleNameEnter(event) {
+      if (event.key === 'Enter') {
+        hideProductDropdown();
+        doSearchByName();
+      }
+    }
+    
+    // 按名称搜索
+    function doSearchByName() {
+      const name = document.getElementById('productNameInput').value.trim();
+      if (!name) return;
+      
+      // 找到匹配的商品
+      const found = productList.find(p => p.name.toLowerCase() === name.toLowerCase());
+      if (found) {
+        document.getElementById('productIdInput').value = found.id;
+        doSearch();
+      } else {
+        showStatus('未找到匹配的商品名称', 'error');
+      }
+    }
+    
+    // 回车键触发查询
+    function handleEnter(event) {
+      if (event.key === 'Enter') {
+        doSearch();
+      }
+    }
+    
+    // 执行查询
+    function doSearch() {
+      const productId = document.getElementById('productIdInput').value.trim();
+      
+      if (!productId) {
+        showStatus('请输入商品ID', 'error');
+        return;
+      }
+      
+      showLoading(true);
+      showStatus('正在查询...', 'info');
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          showLoading(false);
+          
+          if (result.success) {
+            currentProduct = {
+              productId: result.data.productId,
+              productName: result.data.productName,
+              category: result.data.category,
+              latestPrice: result.data.latestPrice
+            };
+            
+            updateDisplay(result.data);
+            enableButtons(true);
+            showStatus('查询成功！', 'success');
+            
+            // 设置默认单价
+            if (result.data.latestPrice > 0) {
+              document.getElementById('inputPrice').value = result.data.latestPrice;
+            }
+          } else {
+            showStatus(result.message, 'error');
+            enableButtons(false);
+          }
+        })
+        .withFailureHandler(function(error) {
+          showLoading(false);
+          showStatus('错误: ' + error.message, 'error');
+        })
+        .searchProductById(productId);
+    }
+    
+    // 更新显示
+    function updateDisplay(data) {
+      document.getElementById('infoProductId').textContent = data.productId || '-';
+      document.getElementById('infoProductName').textContent = data.productName || '-';
+      document.getElementById('infoCategory').textContent = data.category || '-';
+      
+      document.getElementById('statInTotal').textContent = data.inTotal || 0;
+      document.getElementById('statInAmount').textContent = '¥' + (data.inAmount || 0).toFixed(2);
+      
+      document.getElementById('statOutTotal').textContent = data.outTotal || 0;
+      document.getElementById('statOutAmount').textContent = '¥' + (data.outAmount || 0).toFixed(2);
+      
+      document.getElementById('statReturnTotal').textContent = data.returnTotal || 0;
+      document.getElementById('statReturnAmount').textContent = '¥' + (data.returnAmount || 0).toFixed(2);
+      
+      const stockEl = document.getElementById('statStockQty');
+      stockEl.textContent = data.stockQty || 0;
+      stockEl.className = 'stat-value ' + (data.stockQty >= 0 ? 'stock-positive' : 'stock-negative');
+    }
+    
+    // 启用/禁用按钮
+    function enableButtons(enabled) {
+      document.getElementById('btnIn').disabled = !enabled;
+      document.getElementById('btnReturn').disabled = !enabled;
+      document.getElementById('btnOut').disabled = !enabled;
+    }
+    
+    // 入库操作
+    function doInStock() {
+      saveRecord('入库', 'in');
+    }
+    
+    // 退库操作
+    function doReturn() {
+      saveRecord('退库', 'in');
+    }
+    
+    // 出库操作
+    function doOutStock() {
+      saveRecord('出库', 'out');
+    }
+    
+    // 保存记录
+    function saveRecord(type, target) {
+      const quantity = parseInt(document.getElementById('inputQuantity').value) || 0;
+      const price = parseFloat(document.getElementById('inputPrice').value) || 0;
+      const operator = document.getElementById('selectOperator').value;
+      
+      if (quantity <= 0) {
+        showStatus('请输入有效数量', 'error');
+        return;
+      }
+      
+      if (!operator) {
+        showStatus('请选择操作人员', 'error');
+        return;
+      }
+      
+      const data = {
+        productId: currentProduct.productId,
+        productName: currentProduct.productName,
+        type: type,
+        quantity: quantity,
+        price: price,
+        operator: operator
+      };
+      
+      showLoading(true);
+      showStatus('正在保存...', 'info');
+      
+      const saveFunc = target === 'in' ? 'saveInRecord' : 'saveOutRecord';
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          showLoading(false);
+          if (result.success) {
+            showStatus(result.message, 'success');
+            
+            // 添加到历史记录
+            addToHistory(type, quantity, price, operator);
+            
+            // 重新查询刷新数据
+            doSearch();
+            
+            // 重置数量
+            document.getElementById('inputQuantity').value = '1';
+          } else {
+            showStatus(result.message, 'error');
+          }
+        })
+        .withFailureHandler(function(error) {
+          showLoading(false);
+          showStatus('错误: ' + error.message, 'error');
+        })
+        [saveFunc](data);
+    }
+    
+    // 添加到历史记录
+    function addToHistory(type, quantity, price, operator) {
+      const now = new Date();
+      const timeStr = String(now.getHours()).padStart(2, '0') + ':' + 
+                      String(now.getMinutes()).padStart(2, '0') + ':' + 
+                      String(now.getSeconds()).padStart(2, '0');
+      
+      operationHistory.unshift({
+        type: type,
+        quantity: quantity,
+        price: price,
+        total: quantity * price,
+        operator: operator,
+        time: timeStr
+      });
+      
+      renderHistory();
+    }
+    
+    // 渲染历史记录
+    function renderHistory() {
+      const container = document.getElementById('historyList');
+      
+      if (operationHistory.length === 0) {
+        container.innerHTML = '<div class="empty-state">暂无操作记录</div>';
+        return;
+      }
+      
+      let html = '';
+      operationHistory.forEach(item => {
+        const typeClass = item.type === '入库' ? 'in' : (item.type === '退库' ? 'return' : 'out');
+        html += `
+          <div class="history-item">
+            <span class="history-type ${typeClass}">${item.type}</span>
+            <div class="history-info">
+              <span class="history-qty">×${item.quantity}</span>
+              <span style="color:#5f6368;margin-left:8px;">¥${item.total.toFixed(2)}</span>
+              <span style="color:#9aa0a6;margin-left:8px;">${item.operator}</span>
+            </div>
+            <span class="history-time">${item.time}</span>
+          </div>
+        `;
+      });
+      
+      container.innerHTML = html;
+    }
+    
+    // 显示状态消息
+    function showStatus(message, type) {
+      const el = document.getElementById('statusMessage');
+      el.textContent = message;
+      el.className = 'status-message ' + type;
+      
+      if (type === 'success' || type === 'info') {
+        setTimeout(() => {
+          el.className = 'status-message';
+        }, 3000);
+      }
+    }
+    
+    // 显示/隐藏加载
+    function showLoading(show) {
+      document.getElementById('loading').className = show ? 'loading show' : 'loading';
+    }
+  </script>
+</body>
+</html>

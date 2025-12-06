@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: 'Google Sans', Arial, sans-serif;
+      padding: 16px;
+      background: #f5f5f5;
+      color: #202124;
+      height: 100vh;
+      overflow: hidden;
+    }
+    
+    .container {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    /* 顶部栏 */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 16px;
+      background: #e65100;
+      border-radius: 8px;
+      color: #fff;
+    }
+    
+    .top-bar h1 {
+      font-size: 18px;
+      white-space: nowrap;
+    }
+    
+    .top-bar .today-date {
+      font-size: 13px;
+      background: rgba(255,255,255,0.2);
+      padding: 4px 10px;
+      border-radius: 4px;
+    }
+    
+    .scan-box {
+      flex: 1;
+      display: flex;
+      gap: 8px;
+    }
+    
+    .scan-input {
+      flex: 1;
+      padding: 8px 14px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      outline: none;
+    }
+    
+    .btn-scan {
+      padding: 8px 20px;
+      background: #fff;
+      color: #e65100;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    
+    .btn-scan:hover { background: #fff3e0; }
+    
+    /* 状态消息 */
+    .status-message {
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: none;
+    }
+    .status-message.success { background: #e6f4ea; color: #137333; display: block; }
+    .status-message.error { background: #fce8e6; color: #c5221f; display: block; }
+    .status-message.info { background: #e8f0fe; color: #1967d2; display: block; }
+    
+    /* 主内容区 */
+    .main-content {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 12px;
+      min-height: 0;
+    }
+    
+    /* 左侧信息面板 */
+    .info-panel {
+      background: #fff;
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .info-section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #e65100;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #fff3e0;
+    }
+    
+    .info-grid {
+      display: grid;
+      grid-template-columns: 70px 1fr;
+      gap: 6px;
+      font-size: 13px;
+    }
+    
+    .info-label { color: #5f6368; }
+    .info-value { color: #202124; font-weight: 500; word-break: break-all; }
+    .info-value.highlight { color: #e65100; }
+    
+    /* 右侧选择区 */
+    .select-panel {
+      background: #fff;
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .select-panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #e65100;
+    }
+    
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    
+    .form-group label {
+      font-size: 13px;
+      color: #5f6368;
+      font-weight: 500;
+    }
+    
+    .form-group select,
+    .form-group input {
+      padding: 10px 12px;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+    }
+    
+    .form-group select:focus,
+    .form-group input:focus {
+      border-color: #e65100;
+    }
+    
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 80px;
+      gap: 12px;
+    }
+    
+    .form-group input[type="number"] {
+      width: 100%;
+      text-align: center;
+    }
+    
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    
+    .btn-primary { background: #e65100; color: #fff; }
+    .btn-primary:hover { background: #bf360c; }
+    .btn-primary:disabled { background: #dadce0; color: #80868b; cursor: not-allowed; }
+    .btn-secondary { background: #f1f3f4; color: #5f6368; }
+    .btn-secondary:hover { background: #e8eaed; }
+    .btn-success { background: #34a853; color: #fff; }
+    .btn-success:hover { background: #2d8e47; }
+    .btn-danger { background: #ea4335; color: #fff; }
+    .btn-danger:hover { background: #c5221f; }
+    
+    /* 待提交列表 */
+    .pending-list {
+      flex: 1;
+      overflow-y: auto;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      min-height: 150px;
+    }
+    
+    .pending-list-header {
+      padding: 10px 12px;
+      background: #f5f5f5;
+      font-size: 13px;
+      font-weight: 600;
+      color: #5f6368;
+      border-bottom: 1px solid #dadce0;
+      display: flex;
+      justify-content: space-between;
+    }
+    
+    .pending-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 13px;
+    }
+    
+    .pending-item:last-child {
+      border-bottom: none;
+    }
+    
+    .pending-item-info {
+      flex: 1;
+    }
+    
+    .pending-item-main {
+      font-weight: 500;
+      color: #202124;
+    }
+    
+    .pending-item-sub {
+      font-size: 12px;
+      color: #5f6368;
+      margin-top: 2px;
+    }
+    
+    .pending-item-delete {
+      padding: 4px 10px;
+      background: #fce8e6;
+      color: #c5221f;
+      border: none;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    
+    .pending-item-delete:hover {
+      background: #f8d7d4;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 30px;
+      color: #9aa0a6;
+    }
+    
+    .empty-state-icon { font-size: 36px; margin-bottom: 8px; }
+    
+    .bottom-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid #dadce0;
+    }
+    
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 20px;
+    }
+    .loading.show { display: block; }
+    
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid #dadce0;
+      border-top-color: #e65100;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 8px;
+    }
+    
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 顶部栏 -->
+    <div class="top-bar">
+      <h1>📦 缺少材料录入</h1>
+      <span class="today-date" id="todayDate"></span>
+      <div class="scan-box">
+        <input type="text" id="imeiInput" class="scan-input" placeholder="扫描或输入IMEI..." autofocus onkeypress="handleEnter(event)">
+        <button class="btn-scan" onclick="doSearch()">🔍 查询</button>
+      </div>
+    </div>
+    
+    <div id="statusMessage" class="status-message"></div>
+    
+    <div id="loading" class="loading">
+      <div class="spinner"></div>
+      <p>处理中...</p>
+    </div>
+    
+    <!-- 主内容区 -->
+    <div class="main-content">
+      <!-- 左侧：订单信息 -->
+      <div class="info-panel">
+        <div class="info-section-title">📋 订单信息</div>
+        <div class="info-grid">
+          <span class="info-label">IMEI:</span>
+          <span class="info-value highlight" id="infoImei">-</span>
+          
+          <span class="info-label">日期:</span>
+          <span class="info-value" id="infoDate">-</span>
+          
+          <span class="info-label">客人:</span>
+          <span class="info-value" id="infoCustomer">-</span>
+          
+          <span class="info-label">单号:</span>
+          <span class="info-value" id="infoOrderNo">-</span>
+          
+          <span class="info-label">型号:</span>
+          <span class="info-value" id="infoModel">-</span>
+          
+          <span class="info-label">颜色:</span>
+          <span class="info-value" id="infoColor">-</span>
+          
+          <span class="info-label">维修项目:</span>
+          <span class="info-value" id="infoRepairItems">-</span>
+        </div>
+      </div>
+      
+      <!-- 右侧：材料选择 -->
+      <div class="select-panel">
+        <div class="select-panel-title">🔧 选择缺少的材料</div>
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label>维修项目</label>
+            <select id="selectRepairItem" onchange="onRepairItemChange()">
+              <option value="">-- 请先查询 --</option>
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label>配件名称</label>
+            <select id="selectPart">
+              <option value="">-- 请选择维修项目 --</option>
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label>配件颜色</label>
+            <select id="selectPartColor">
+              <option value="">-- 请选择 --</option>
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label>数量</label>
+            <input type="number" id="inputQuantity" min="1" value="1">
+          </div>
+        </div>
+        
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="addToPending()" id="addBtn" disabled>➕ 添加到列表</button>
+        </div>
+        
+        <!-- 待提交列表 -->
+        <div class="pending-list">
+          <div class="pending-list-header">
+            <span>📋 待提交列表</span>
+            <span id="pendingCount">0 项</span>
+          </div>
+          <div id="pendingContainer">
+            <div class="empty-state">
+              <div class="empty-state-icon">📭</div>
+              <p>暂无待提交项</p>
+            </div>
+          </div>
+        </div>
+        
+        <div class="bottom-actions">
+          <button class="btn btn-secondary" onclick="clearAll()">🗑️ 清空全部</button>
+          <button class="btn btn-success" onclick="submitAll()" id="submitBtn" disabled>📤 提交全部</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 存储当前数据
+    let currentData = {
+      imei: '',
+      date: '',
+      customer: '',
+      orderNo: '',
+      model: '',
+      phoneColor: '',
+      repairItemsList: []
+    };
+    
+    // 待提交列表
+    let pendingItems = [];
+    
+    // 颜色选项
+    let partColors = [];
+    
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', function() {
+      // 显示今日日期
+      const today = new Date();
+      const dateStr = today.getFullYear() + '-' + 
+                      String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+                      String(today.getDate()).padStart(2, '0');
+      document.getElementById('todayDate').textContent = '📅 ' + dateStr;
+      
+      // 加载颜色选项
+      google.script.run
+        .withSuccessHandler(function(colors) {
+          partColors = colors || [];
+          updateColorSelect();
+        })
+        .getPartColors();
+      
+      // 聚焦到输入框
+      document.getElementById('imeiInput').focus();
+    });
+    
+    // 更新颜色下拉框
+    function updateColorSelect() {
+      const select = document.getElementById('selectPartColor');
+      select.innerHTML = '<option value="">-- 请选择 --</option>';
+      partColors.forEach(color => {
+        select.innerHTML += `<option value="${color}">${color}</option>`;
+      });
+    }
+    
+    // 回车键触发查询
+    function handleEnter(event) {
+      if (event.key === 'Enter') {
+        doSearch();
+      }
+    }
+    
+    // 执行查询
+    function doSearch() {
+      const imei = document.getElementById('imeiInput').value.trim();
+      
+      if (!imei) {
+        showStatus('请输入IMEI号', 'error');
+        return;
+      }
+      
+      showLoading(true);
+      showStatus('正在查询...', 'info');
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          showLoading(false);
+          
+          if (result.success) {
+            currentData.imei = imei;
+            currentData.date = result.data.date;
+            currentData.customer = result.data.customer;
+            currentData.orderNo = result.data.orderNo;
+            currentData.model = result.data.model;
+            currentData.phoneColor = result.data.color;
+            currentData.repairItemsList = result.repairItemsList;
+            
+            updateDisplay();
+            showStatus('查询成功！', 'success');
+          } else {
+            showStatus(result.message, 'error');
+          }
+        })
+        .withFailureHandler(function(error) {
+          showLoading(false);
+          showStatus('错误: ' + error.message, 'error');
+        })
+        .searchOrderByImei(imei);
+    }
+    
+    // 更新显示
+    function updateDisplay() {
+      document.getElementById('infoImei').textContent = currentData.imei || '-';
+      document.getElementById('infoDate').textContent = currentData.date || '-';
+      document.getElementById('infoCustomer').textContent = currentData.customer || '-';
+      document.getElementById('infoOrderNo').textContent = currentData.orderNo || '-';
+      document.getElementById('infoModel').textContent = currentData.model || '-';
+      document.getElementById('infoColor').textContent = currentData.phoneColor || '-';
+      document.getElementById('infoRepairItems').textContent = currentData.repairItemsList.join('-') || '-';
+      
+      // 更新维修项目下拉框
+      const select = document.getElementById('selectRepairItem');
+      select.innerHTML = '<option value="">-- 请选择 --</option>';
+      currentData.repairItemsList.forEach(item => {
+        select.innerHTML += `<option value="${item}">${item}</option>`;
+      });
+      
+      // 清空配件下拉框
+      document.getElementById('selectPart').innerHTML = '<option value="">-- 请选择维修项目 --</option>';
+      
+      // 启用添加按钮
+      document.getElementById('addBtn').disabled = currentData.repairItemsList.length === 0;
+    }
+    
+    // 维修项目变更时加载配件
+    function onRepairItemChange() {
+      const repairItem = document.getElementById('selectRepairItem').value;
+      const partSelect = document.getElementById('selectPart');
+      
+      if (!repairItem) {
+        partSelect.innerHTML = '<option value="">-- 请选择维修项目 --</option>';
+        return;
+      }
+      
+      partSelect.innerHTML = '<option value="">加载中...</option>';
+      
+      google.script.run
+        .withSuccessHandler(function(parts) {
+          partSelect.innerHTML = '<option value="">-- 请选择 --</option>';
+          if (parts && parts.length > 0) {
+            parts.forEach(part => {
+              partSelect.innerHTML += `<option value="${part}">${part}</option>`;
+            });
+          } else {
+            partSelect.innerHTML = '<option value="">（无可用配件）</option>';
+          }
+        })
+        .withFailureHandler(function(error) {
+          partSelect.innerHTML = '<option value="">加载失败</option>';
+        })
+        .getPartsForRepairItem(repairItem);
+    }
+    
+    // 添加到待提交列表
+    function addToPending() {
+      const repairItem = document.getElementById('selectRepairItem').value;
+      const partName = document.getElementById('selectPart').value;
+      const partColor = document.getElementById('selectPartColor').value;
+      const quantity = parseInt(document.getElementById('inputQuantity').value) || 1;
+      
+      if (!repairItem) {
+        showStatus('请选择维修项目', 'error');
+        return;
+      }
+      
+      if (!partName) {
+        showStatus('请选择配件名称', 'error');
+        return;
+      }
+      
+      // 添加到列表
+      pendingItems.push({
+        imei: currentData.imei,
+        customer: currentData.customer,
+        orderNo: currentData.orderNo,
+        model: currentData.model,
+        phoneColor: currentData.phoneColor,
+        repairItem: repairItem,
+        partName: partName,
+        partColor: partColor || '-',
+        quantity: quantity
+      });
+      
+      renderPendingList();
+      showStatus('已添加到列表', 'success');
+      
+      // 重置选择
+      document.getElementById('selectPart').value = '';
+      document.getElementById('selectPartColor').value = '';
+      document.getElementById('inputQuantity').value = '1';
+    }
+    
+    // 渲染待提交列表
+    function renderPendingList() {
+      const container = document.getElementById('pendingContainer');
+      document.getElementById('pendingCount').textContent = pendingItems.length + ' 项';
+      document.getElementById('submitBtn').disabled = pendingItems.length === 0;
+      
+      if (pendingItems.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">📭</div>
+            <p>暂无待提交项</p>
+          </div>
+        `;
+        return;
+      }
+      
+      let html = '';
+      pendingItems.forEach((item, index) => {
+        html += `
+          <div class="pending-item">
+            <div class="pending-item-info">
+              <div class="pending-item-main">${item.repairItem} → ${item.partName} x${item.quantity}</div>
+              <div class="pending-item-sub">颜色: ${item.partColor} | 型号: ${item.model}</div>
+            </div>
+            <button class="pending-item-delete" onclick="removeFromPending(${index})">删除</button>
+          </div>
+        `;
+      });
+      
+      container.innerHTML = html;
+    }
+    
+    // 从列表中删除
+    function removeFromPending(index) {
+      pendingItems.splice(index, 1);
+      renderPendingList();
+      showStatus('已删除', 'info');
+    }
+    
+    // 清空全部
+    function clearAll() {
+      currentData = {
+        imei: '',
+        date: '',
+        customer: '',
+        orderNo: '',
+        model: '',
+        phoneColor: '',
+        repairItemsList: []
+      };
+      pendingItems = [];
+      
+      document.getElementById('imeiInput').value = '';
+      document.getElementById('infoImei').textContent = '-';
+      document.getElementById('infoDate').textContent = '-';
+      document.getElementById('infoCustomer').textContent = '-';
+      document.getElementById('infoOrderNo').textContent = '-';
+      document.getElementById('infoModel').textContent = '-';
+      document.getElementById('infoColor').textContent = '-';
+      document.getElementById('infoRepairItems').textContent = '-';
+      
+      document.getElementById('selectRepairItem').innerHTML = '<option value="">-- 请先查询 --</option>';
+      document.getElementById('selectPart').innerHTML = '<option value="">-- 请选择维修项目 --</option>';
+      document.getElementById('selectPartColor').value = '';
+      
+      document.getElementById('addBtn').disabled = true;
+      
+      renderPendingList();
+      document.getElementById('imeiInput').focus();
+      showStatus('已清空', 'info');
+    }
+    
+    // 提交全部
+    function submitAll() {
+      if (pendingItems.length === 0) {
+        showStatus('没有待提交的数据', 'error');
+        return;
+      }
+      
+      showLoading(true);
+      showStatus('正在提交...', 'info');
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          showLoading(false);
+          if (result.success) {
+            showStatus(result.message, 'success');
+            // 清空待提交列表
+            pendingItems = [];
+            renderPendingList();
+          } else {
+            showStatus(result.message, 'error');
+          }
+        })
+        .withFailureHandler(function(error) {
+          showLoading(false);
+          showStatus('错误: ' + error.message, 'error');
+        })
+        .saveToPurchaseSheet(pendingItems);
+    }
+    
+    // 显示状态消息
+    function showStatus(message, type) {
+      const el = document.getElementById('statusMessage');
+      el.textContent = message;
+      el.className = 'status-message ' + type;
+      
+      if (type === 'success' || type === 'info') {
+        setTimeout(() => {
+          el.className = 'status-message';
+        }, 3000);
+      }
+    }
+    
+    // 显示/隐藏加载
+    function showLoading(show) {
+      document.getElementById('loading').className = show ? 'loading show' : 'loading';
+    }
+  </script>
+</body>
+</html>
